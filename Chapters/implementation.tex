@@ -71,22 +71,16 @@ and~\cite{reportwriting, englishlanguage} in English.
 In the text typography, you need to use the following guidelines and rules:
 
 \begin{itemize}
-    \setlength\itemsep{0pt}
-    \setlength\parskip{0pt}
   \item Font: Times New Roman
   \item Page margin settings (exception: physical, bound copies use different settings; see Section~\ref{boundversion}):
-    \begin{itemize}[wide=0pt]
-        \setlength\itemsep{0pt}
-        \setlength\parskip{0pt}
+    \begin{itemize}
       \item Left margin: 2,5 cm
       \item Right margin: 2,5 cm
       \item Top margin: 2,5 cm
       \item Bottom margin: 3,0 cm
     \end{itemize}
   \item Spacing:
-    \begin{itemize}[wide=0pt]
-        \setlength\itemsep{0pt}
-        \setlength\parskip{0pt}
+    \begin{itemize}
       \item Before a heading: 2 empty rows
       \item After a heading: 1 empty row
       \item Between two headings: 1 empty row
@@ -145,6 +139,11 @@ done when following the model of this \LaTeX\ template:
   \begin{center}
     \caption{The font types used in a Master’s thesis}
     \label{tab:sample_table}
+    % Tag the header cells so screen readers announce them as headers rather
+    % than as ordinary data cells (see \secref{accessibility}). The heading of
+    % this table spans the first three rows, and the leftmost column holds the
+    % row headings. The setting is local to the table environment.
+    \tagpdfsetup{table/header-rows={1,2,3}, table/header-columns={1}}
     \begin{tabular}{| c | l | l | l | l |}
       \hline
       \multicolumn{1}{|l|}{Font}  & \multicolumn{4}{l|}{Layout}
@@ -196,7 +195,7 @@ the following method below (a \textbf{bolded}, unnumbered heading
 that does not appear in the table of contents) should be applied:
 
 \subsubsection{Formatting the figure captions}
-Figures, tables and appendices are a part of the written
+Figures, tables, and appendices are a part of the written
 presentation. All these need to be referenced to in the text body,
 preferably before the figure is placed in the text---i.e., first the
 referring text, then the figure or table. Figures and tables have a
@@ -207,27 +206,18 @@ caption text ends with a full stop. A short caption is centered,
 while a long caption extending to a several lines is justified on both sides.
 
 % Pictures in .pdf, .png or .jpg. No need to specify the extension.
-% Transparent images are not allowed with PDF/A.
-% With ImageMagick transparency can be removed with
-% convert image.png -background white -alpha remove -alpha off image_nobg.png
-% This restriction also affects PDF images, as a first step try to make the PDF
-% image PDF/A:
-% gs -dPDFA -dBATCH -dNOPAUSE
-% -sColorConversionStrategy=UseDeviceIndependentColor
-% -sDEVICE=pdfwrite -dPDFACompatibilityPolicy=2
-% -sOutputFile=output.pdf input.pdf
 \begin{figure}[ht]
 \begin{center}
-  \includegraphics*[width=0.7\textwidth]{WP}
+  \includegraphics*[width=0.7\textwidth,
+    alt={Diagram showing interactions between work packages WP1 to WP5,
+    all inside WP6, which is itself inside WP7. WP3 (left) sends
+    outputs to WP1, WP2, and WP4. WP1 and WP2 are bidirectionally
+    linked. WP1, WP2, and WP4 send outputs to WP5 (right). A curved
+    arrow shows WP3 also directly feeding into WP5.}]{WP}
 \end{center}
 \caption{Connections between work packages (WP).
   \copyrightstring\ \href{https://creativecommons.org/licenses/by/4.0/}{CC
 BY 4.0}.}
-\alt{Diagram showing interactions between work packages WP1 to WP5,
-  all inside WP6, which is itself inside WP7. WP3 (left) sends
-  outputs to WP1, WP2, and WP4. WP1 and WP2 are bidirectionally
-  linked. WP1, WP2, and WP4 send outputs to WP5 (right). A curved
-arrow shows WP3 also directly feeding into WP5.}
 \label{fig:work_packages}
 \end{figure}
 
@@ -244,9 +234,8 @@ copyright page.
 
 Figures and tables should be given an alternative text that summarises
 the information they contain for the reader. This is discussed further
-in~\secref{accessibility}. Unfortunately support for this in
-\LaTeX\ is still work in progress, and the alternative text will
-currently not end up in the final PDF, so including them is not a requirement.
+in~\secref{accessibility}. Add alternative text via the \texttt{alt=}
+key of \verb|\includegraphics|, as shown in~\figref{fig:work_packages}.
 A suitable alternative text for~\figref{fig:work_packages} could be:
 
 \begin{quote}
@@ -257,12 +246,8 @@ WP2, and WP4 send outputs to WP5 (right). A curved arrow shows WP3
 also directly feeding into WP5.
 \end{quote}
 
-The final thesis will be published as a PDF/A file, and this LaTeX
-template produces files in that format directly. Be sure to remove all
-transparency in your source images to ensure the end result is also
-compliant. This affects figures in PDF and PNG formats. Instructions
-on doing this are included with the thesis template.  If you have done
-this for all of your images, there is no need to use Muuntaja.
+The final thesis will be published as a PDF/A file, and this \LaTeX\
+template produces files in that format directly.
 
 \subsection{Algorithms}
 Algorithms can be implemented simply using \LaTeX. An example of an
@@ -310,7 +295,7 @@ Generative AI is useful for various tasks, and its use is expected to
 increase. Therefore, we are generally positive about exploring the
 use of AI. However, the responsible and ethical use of AI is
 critically important. Always discuss AI use with your supervisor
-prior to writing the thesis, and familiarise yourself with the
+prior to writing the thesis, and familiarize yourself with the
 university's AI policies
 (https://www.oulu.fi/en/students/general-information-about-studying-at-the-university/guidelines-on-the-use-of-ai-in-education).
 
@@ -458,11 +443,15 @@ help you in solving your problem. At the most difficult time it is
 good to remember that every engineer you see out there has once been
 in the same situation as you are now, and yet they were still able to graduate.
 
-%Pictures in .eps if you use latex, .pdf or .png if you use pdflatex.
+%Pictures in .pdf, .png or .jpg (LuaLaTeX).
 % Don't specify the extension so you can use both!
 \begin{figure}[ht]
 \begin{center}
-  \includegraphics*[width=0.9\textwidth]{unto_uneksija}
+  \includegraphics*[width=0.9\textwidth,
+    alt={Photograph of a student seen from behind, writing at a desktop
+      computer in an office, with crumpled paper and empty coffee cups piled
+      on the desk. Two comic-style speech bubbles carry the text quoted in
+      the caption.}]{unto_uneksija}
 \end{center}
 \caption{Writing angst and the pain of creation. “Writing your thesis
   can sometimes
@@ -483,6 +472,12 @@ Most word processors, \LaTeX\ included, have a spelling checker
 feature that is recommended to be used. This way your supervisor does
 not need to spend time on spotting and correcting typos, but can
 concentrate on the actual contents of the thesis.
+
+Set the checker to one variety of English, British or American. Either
+is acceptable, but a thesis should not mix the two, and a mixture is
+easy to introduce in a text that is drafted over many months. The same
+applies to the spelling of recurring technical terms: choose a form and
+keep it.
 
 \section{Electronic version}
 
@@ -564,7 +559,7 @@ also produce and attach the cover to the printout that you
 provide. The cover must be black, and the text must be printed
 directly on it; stickers are not allowed.
 
-\section{Copyright, licenses and the use of images}
+\section{Copyright, licenses, and the use of images}
 \label{copyright}
 Intellectual property rights (IPR) protect works, i.e., the authors
 and rights-holders of literary or artistic works that exceed the
@@ -595,9 +590,8 @@ According to the copyright enactments, you must always have
 permission from the copyright holder, which is not necessarily the
 author, to use their figure in your work. To summarize:
 \textbf{Copyright infringement may lead to legal actions and
-penalties, and in those cases the author is responsible.} The writer
-should grow towards to mainly using figures of his own in the
-thesis. Often it is necessary to redraw the figure and cite the
+penalties, and in those cases the author is responsible.} Aim to use
+mainly figures of your own in the thesis. Often it is necessary to redraw the figure and cite the
 original source.
 
 It is good practice to explicitly state the copyright owners and
@@ -622,7 +616,7 @@ must contain a reference to the figure. Use self-made figures
 photographs), if possible.
 
 It is a good practice to mark the photographer in the photos
-(e.g. “Photographer first name last name year.”) If you are not the
+(e.g., “Photographer first name last name year.”) If you are not the
 photographer, ask permission and keep the permission (e.g., email
 correspondence) safe. In addition, keep any other licenses you have
 received, including those under the CC license, safe. Often
@@ -645,7 +639,11 @@ kuva lähteestä [x]. \textcopyright Vuosi Tekijä.''
 
 \begin{figure}[H]
 \begin{center}
-  \includegraphics[width=12cm]{Figures/ccby.jpg}
+  \includegraphics[width=12cm,
+    % Note: alt text is written verbatim into the PDF, so quotes and dashes
+    % must be typed as the characters you want, not as LaTeX shorthands.
+    alt={Photograph of a flat granite grave marker set in grass, inscribed
+      “Stephen Crane, Author, 1871–1900”.}]{Figures/ccby.jpg}
 \end{center}
 \caption{``\href{https://openverse.org/image/110032f8-1a7a-421f-86b1-88fdfde2e44f
   }{Stephen Crane, Author, Red Badge of Courage}''
@@ -677,10 +675,10 @@ source must be cited in text citations.
 
 Sometimes you may want to use someone else's original image idea as a
 basis for your own work. Permission is not required provided that your
-work clearly an amply edited version of the original. However, in
-accordance with good research practices the type of modification and
+work is clearly an amply edited version of the original. However, in
+accordance with good research practices the type of modification and the
 source (``Modified/Adapted/Redrawn/Based on/Created using data from
-[x]'') and must be declared in the caption. Should you only make minor
+[x]'') must be declared in the caption. Should you only make minor
 edits to the original, separate permission is required. The University
 of Oulu Acta Oulu publishing guide~\cite{ronkainen_copyright} has more
 details on this topic, and also the proper wordings in
@@ -700,7 +698,36 @@ understandable as possible. Figures and tables should be given an
 alternative text that summarises the information they contain for the
 reader. Alternative text is especially important in situations where
 the reader cannot see the figure or table, for example due to vision
-impairment.  More information on accessible Word documents and
+impairment. In this template, add alternative text via the \texttt{alt=}
+key of \verb|\includegraphics|:
+\begin{verbatim}
+\includegraphics[width=0.8\textwidth,
+  alt={Description of the figure.}]{filename}
+\end{verbatim}
+Alternative text is written into the PDF as it is typed, so type quotation
+marks and dashes as the characters you want rather than as the \LaTeX{}
+shorthands \verb|``|, \verb|''| and \verb|---|. Describe what the figure
+shows, not what the caption already says, and keep the description of the
+same thing consistent if the figure is reused.
+
+A table needs its heading cells marked so that a screen reader can announce
+which column and row a value belongs to instead of reading a flat sequence
+of numbers. Give the numbers of the heading rows and columns before the
+table, as in \tabref{tab:sample_table}:
+\begin{verbatim}
+\tagpdfsetup{table/header-rows={1}, table/header-columns={1}}
+\end{verbatim}
+The setting applies to the next table only if it is given inside the
+\texttt{table} environment; a \texttt{longtable} is not a float, so reset it
+afterwards with an empty value. In a \texttt{longtable} that repeats a
+heading via \verb|\endhead|, the heading rows are detected automatically.
+Keep tables simple---merged cells, cells left empty for layout, and a single
+logical row split across several \verb|\\| lines all reach the screen reader
+as the structure you typed rather than the one the sighted reader sees.
+
+The template produces PDF/UA-2 tagged output, which embeds the alternative
+text in the PDF and enables assistive technologies such as screen readers
+to access it. More information on accessible Word documents and
 archivable PDF files can be found in the texts of the University of
 Oulu Campus ICT~\cite{ictaccessibleword,ictwordpdfa}. You can also
 read about the accessibility of mathematical equations in the Campus

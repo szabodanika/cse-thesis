@@ -1,0 +1,180 @@
+% Kernel- and package-version workarounds for dithesis.sty, kept in one place
+% so they can be dropped as upstream catches up. Each item says what it works
+% around and when it can go. The template's own layout stays in dithesis.sty;
+% only code that exists because of a particular kernel or package version
+% belongs here.
+%
+% Section A is preview mode for unsupported setups. Section B is for gaps in
+% current packages, independent of the kernel version.
+\ProvidesPackage{dithesis-compat}
+
+% True when latex-lab builds headings from `heading' template instances
+% (2026-06 kernel, tagging on or off). This checks for the feature rather
+% than the kernel date. It is evaluated when used, at \begin{document}.
+\newcommand*\dithesis@IfTemplateHeadingsTF[2]{%
+  \ifdefined\IfInstanceExistsTF
+    \IfInstanceExistsTF{heading}{chapter}{#1}{#2}%
+  \else
+    #2%
+  \fi
+}
+
+%% ---------------------------------------------------------------------------
+%% A. Preview mode.
+%% The template supports one setup: LuaLaTeX with the 2026-06 kernel or newer
+%% (Overleaf: compiler LuaLaTeX, TeX Live 2026). Anything else, such as
+%% pdfLaTeX in an in-browser previewer or TeX Live 2025, still compiles so the
+%% text can be previewed, but every page is stamped as a preview and the log
+%% says why. Layout and PDF/A/UA claims are not right there: under pdfLaTeX
+%% the fonts break lines differently, and on old kernels the headings are
+%% report's defaults. CI fails if the preview warning appears.
+%% ---------------------------------------------------------------------------
+
+\newcommand*\dithesis@previewreasons{}
+\newcommand*\dithesis@addpreviewreason[1]{%
+  \ifx\dithesis@previewreasons\@empty
+    \gdef\dithesis@previewreasons{#1}%
+  \else
+    \g@addto@macro\dithesis@previewreasons{; #1}%
+  \fi
+}
+
+% Called by dithesis.sty at \begin{document}.
+\newcommand*\dithesis@setupheadings{%
+  \dithesis@IfTemplateHeadingsTF
+    {\dithesis@headinginstances}%
+    {\dithesis@addpreviewreason{LaTeX kernel older than 2026-06}}%
+  \ifLuaTeX\else
+    \dithesis@addpreviewreason{not compiled with LuaLaTeX}%
+  \fi
+  \ifx\dithesis@previewreasons\@empty\else
+    \dithesis@previewmode
+  \fi
+}
+
+% Wraps within the page width, so long reason lists stay on the page.
+\newcommand*\dithesis@previewstamp[1]{%
+  \makebox[\paperwidth][c]{\parbox[#1]{\dimexpr\paperwidth-3cm\relax}{%
+    \centering\normalfont\sffamily\bfseries\footnotesize\color{red}%
+    PREVIEW ONLY, NOT FOR SUBMISSION\\
+    \mdseries\dithesis@previewreasons. Use LuaLaTeX on TeX Live 2026.}}%
+}
+\newcommand*\dithesis@previewmode{%
+  \PackageWarningNoLine{dithesis}{%
+    PREVIEW: \dithesis@previewreasons.\MessageBreak
+    Every page is stamped as a preview. For the PDF you\MessageBreak
+    submit, on Overleaf select Menu > Settings >\MessageBreak
+    Compiler > LuaLaTeX and TeX Live version > 2026.\MessageBreak
+    Elsewhere, use lualatex with an updated TeX Live\MessageBreak
+    (tlmgr update --all)}%
+  % The stamp is kept out of tagging: otherwise its paragraphs land inside
+  % whatever structure is open on the page, about 15 tagpdf warnings a page.
+  \AddToHook{shipout/background}{%
+    \tagstop
+    \put(0pt,-0.8cm){\dithesis@previewstamp{t}}%
+    \put(0pt,-\dimexpr\paperheight-0.8cm\relax){\dithesis@previewstamp{b}}%
+    \tagstart}%
+  % Without heading templates the TOC title sets no anchor of its own, so
+  % the TOC's own entry would pick up whatever anchor came last.
+  \dithesis@IfTemplateHeadingsTF{}{\gdef\dithesis@tocanchor{\phantomsection}}%
+}
+
+% Called by \contents before \tableofcontents. Empty with heading templates,
+% where the TOC title sets its own anchor; preview mode may set it.
+\newcommand*\dithesis@tocanchor{}
+
+%% ---------------------------------------------------------------------------
+%% B. Gaps in current packages. Each item has its own DROP WHEN.
+%% ---------------------------------------------------------------------------
+
+% B1. testphase-toc registers \numberline in the LaTeX3 text module as
+% \use_none:n (strips the number) inside a \group_begin:/\group_end: block so
+% that \text_purify:n can build a plain-text tag title without the number.
+% Because \tl_set:cn is LOCAL, the registration reverts after each group ends.
+% Declaring \numberline unexpanded here (load time = effectively global) lets
+% \MakeUppercase in contentsline@text@0@format keep the number token, which
+% the \numberline definition in dithesis.sty then renders as "N. ".
+% IMPORTANT: must be at load level with ExplSyntaxOn active, NOT inside
+% \AtBeginDocument{...} where the argument is tokenized at read time.
+% DROP WHEN: chapter numbers survive in the TOC without it.
+\ExplSyntaxOn
+\text_declare_expand_equivalent:Nn \numberline { \exp_not:n { \numberline } }
+\ExplSyntaxOff
+
+% B2. The chapter line of the table of contents. latex-lab-toc replaces
+% report's \l@chapter with one that runs the contentsline hooks, which is
+% where the TOC link and its tagging are attached, so a plain copy of report's
+% code loses them. This is latex-lab-toc's version (2026-04-28) with our
+% layout: regular weight, uppercase like the chapter headings, no 1em space
+% above, and \dithesis@tocleader (dots from Introduction on) instead of \hfil.
+% Without tagging the hooks are empty and hyperref puts the link inside #1.
+% DROP WHEN: the kernel offers keys for the chapter line's font, space and
+% leader, or the template accepts report's default TOC look.
+\newcommand*\dithesis@tocchapterline{%
+  \renewcommand*\l@chapter[2]{%
+    \ifnum \c@tocdepth >\m@ne
+      \addpenalty{-\@highpenalty}%
+      \setlength\@tempdima{1.5em}%
+      \begingroup
+        \parindent \z@ \rightskip \@pnumwidth
+        \parfillskip -\@pnumwidth
+        \leavevmode
+        \advance\leftskip\@tempdima
+        \hskip -\leftskip
+        \UseHookWithArguments{contentsline/text/before}{4}
+          {\toclevel@chapter}{##1}{##2}{\@contentsline@destination}%
+        \csname contentsline@text@0@format\endcsname
+          {\MakeUppercase{##1}}%
+        \UseHookWithArguments{contentsline/text/after}{4}
+          {\toclevel@chapter}{##1}{##2}{\@contentsline@destination}%
+        \nobreak\dithesis@tocleader
+        \nobreak\hb@xt@\@pnumwidth{\hss
+          \UseHookWithArguments{contentsline/page/before}{4}
+            {\toclevel@chapter}{##1}{##2}{\@contentsline@destination}%
+          ##2%
+          \UseHookWithArguments{contentsline/page/after}{4}
+            {\toclevel@chapter}{##1}{##2}{\@contentsline@destination}%
+          \kern-\p@\kern\p@}\par
+        \penalty\@highpenalty
+      \endgroup
+    \fi}%
+}
+
+% B3. algorithm2e has no tagpdf support; suspend tagging for the float to
+% avoid invalid P→P structure violations in tagged/UA-2 output.
+% DROP WHEN: algorithm2e tags its floats (veraPDF UA-2 passes without this).
+\AddToHook{env/algorithm/begin}{\SuspendTagging{algorithm2e}}
+\AddToHook{env/algorithm/end}{\ResumeTagging{algorithm2e}}
+
+%% ---------------------------------------------------------------------------
+%% C. Kernel interface changes after 2026-06.
+%% ---------------------------------------------------------------------------
+
+% C1. latex-lab's heading templates changed in the 2026-11 kernel (latex-lab
+% heading code 0.9y, 2026-10-27): the headformat templates lost
+% number-title-sep and title-format. The gap is now separator-b, whose
+% default for hang is \hspace{1em} (our value), and title-format moved to
+% the heading template. The old interfaces stay available as *-v1, which
+% is how the new kernel is recognised.
+% The 2026-11 heading template also reads after-penalty-vspace differently:
+% if set, the heading baseline sits at that value plus \baselineskip from
+% the top of the page, so chapter headings landed 5pt lower than before.
+% \maxdimen means "not set": the heading sits on top of the page as with
+% the 2026-06 kernel (latex3/tagging-project#1623).
+% DROP WHEN: the template requires the 2026-11 kernel. Then keep only the
+% first branch.
+\newcommand\dithesis@IfNewHeadformatTF[2]{%
+  \ifcsname template code > headformat/hang-v1\endcsname #1\else #2\fi
+}
+\newcommand*\dithesis@chapterheadformat{%
+  \dithesis@IfNewHeadformatTF
+    {\DeclareInstance{headformat}{chapter}{hang}{}%
+     \EditInstance{heading}{chapter}{%
+       , title-format         = \MakeUppercase{##1}\par
+       , after-penalty-vspace = \maxdimen
+     }}%
+    {\DeclareInstance{headformat}{chapter}{hang}{%
+       , number-title-sep = 1em
+       , title-format     = \MakeUppercase{##1}
+     }}%
+}

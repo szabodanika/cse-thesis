@@ -1,12 +1,10 @@
 scheme-basic          # Base TeX Live scheme; minimal install for LaTeX (required).
 algorithm2e           # Provides structured pseudocode environments; actively maintained.
-appendix              # Customized appendices
 babel-finnish         # Finnish language support for babel; needed for multilingual documents.
 biber                 # Bibliography handling
 biblatex              # Modern bibliography package; recommended over bibtex.
 biblatex-ieee         # IEEE style for biblatex
 boxedminipage         # Creates boxed content blocks; still useful in templates.
-chngcntr              # Allows resetting counters (e.g., figures per chapter); still applicable.
 collection-fontsrecommended # Fonts
 csquotes              # Advanced quotation handling; supports multilingual quotes.
 datetime2             # ✅ Modern date/time formatting package; recommended.
@@ -17,11 +15,11 @@ import                # Supports modular document structure; enables nested \inp
 multirow              # Allows multi-row cells in tables; still widely needed.
 newtx                 # ✅ Modern Times-like font package; supersedes 'times', includes text+math.
 nth                   # Adds support for ordinal suffixes (e.g., 1st, 2nd); small but helpful.
-pdfx                  # Enables PDF/A and PDF/X output; useful for archival documents.
+pdfmanagement	      # pdfmanagement.sty; required by \DocumentMetadata (PDF/A-4f, UA-2)
+tagpdf                # Tagged PDF support; required by \DocumentMetadata tagging=on
+latex-lab             # LaTeX laboratory testphase modules (toc, sec, graphic, etc.)
 placeins              # Prevents floats from escaping their sections; useful with \FloatBarrier.
 titlecaps             # Capitalizes titles (e.g., sections); niche but functional.
-titlesec              # Provides control over section title formatting; useful for custom layouts.
-tocloft               # Customizes ToC/LoF/LoT layout; powerful but can be complex.
 xstring               # String manipulation utilities for macro authors; still useful.
 
 # collection-latex-recommended
@@ -41,12 +39,19 @@ fontaxes
 ifmtarg
 ifnextok
 ifoddpage
-newfile
 relsize
 xifthen
 xurl
-xmpincl
 xpatch
 
 # This gets pulled by hyperref randomly depending on environment
 greek-fontenc
+
+# LuaLaTeX support (needed for devel branch / PDF/UA-2 compilation)
+fontspec              # Font selection for LuaLaTeX/XeLaTeX; loaded automatically by newtxtext under lualatex
+luaotfload            # OpenType font loader for LuaTeX; runtime dependency of fontspec
+lualatex-math         # LuaTeX math fixes; loaded by unicode-math
+luamml                # LuaLaTeX MathML generation; required by DocumentMetadata tagging-setup=mathml-SE
+unicode-math          # OpenType math under LuaLaTeX; luamml takes math text from it (see dithesis.sty)
+tex-gyre-math         # TeX Gyre Termes Math, the template's math font under LuaLaTeX
+# hyperxmp is disabled by pdfmanagement (incompatible); XMP handled internally by pdfmanagement

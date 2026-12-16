@@ -3,19 +3,35 @@
 % at University of Oulu (CSE/BME/BA)
 % 
 \ProvidesPackage{dithesis}
-\usepackage{newtxtext, newtxmath}
+% Kernel- and package-version workarounds live in one place so they can be
+% dropped as upstream catches up. Most of it takes effect at \begin{document}.
+\RequirePackage{dithesis-compat}
+\usepackage{newtxtext}
+% Math: an OpenType math font through unicode-math. With tagging, luamml takes
+% the text behind each math symbol (MathML, ActualText) from the font; with the
+% 8-bit newtxmath fonts it wrote font positions instead of characters for
+% upright Greek (Phi as U+0008, Delta as U+0001), so screen readers got
+% nothing. TeX Gyre Termes Math matches the Times-like text. Bold symbols:
+% \symbfit (bold italic, e.g. vectors) and \symbf; \boldsymbol and bm do not
+% work with unicode-math. pdfTeX (preview mode only) cannot load unicode-math
+% and falls back to newtxmath, with \symbfit mapped to \boldsymbol.
+\ifLuaTeX
+  \usepackage{unicode-math}
+  \setmathfont{texgyretermes-math.otf}
+\else
+  \usepackage{newtxmath}
+  \providecommand\symbfit{\boldsymbol}
+\fi
 \usepackage[english,finnish]{babel}
 \usepackage[english=nohyphenation,finnish=nohyphenation]{hyphsubst}
 
 \usepackage{enumitem}
-\usepackage{graphicx}
 \usepackage{float}
 \usepackage{placeins}
 \usepackage{tabularx}
 \usepackage{subcaption}
 \usepackage{multirow}
 \usepackage{caption}
-\usepackage{tocloft}
 
 \usepackage{amsfonts}
 \usepackage{amsmath}
@@ -30,6 +46,7 @@
   style=ieee,
   citestyle=numeric-comp,
   doi=true,
+  isbn=false, % IEEE style prints no ISBN/ISSN
   urldate=long,
   url=true]{biblatex}
 % Improves URL breaking in bibliography, load after biblatex
@@ -73,7 +90,6 @@
   }
   \renewcommand{\thesistitle}{\getotsikko}
   \renewcommand{\universityname}{Oulun yli\-opis\-to}
-  \renewcommand{\universitynameieee}{\universityname}
   \renewcommand{\pagelabel}{s.}
   \renewcommand{\abstracttitle}{TIIVISTELMÄ}
   \renewcommand{\headerforeword}{ALKULAUSE}
@@ -108,7 +124,6 @@
   }
   \renewcommand{\thesistitle}{\titlecap{\gettitle}}
   \renewcommand{\universityname}{University of Oulu}
-  \renewcommand{\universitynameieee}{Univ. of Oulu}
   \renewcommand{\pagelabel}{p.}
   \renewcommand{\keywordsline}{Keywords: \keywordsmetadata}
   \renewcommand{\abstracttitle}{ABSTRACT}
@@ -121,26 +136,127 @@
 }
 
 % Copyright strings
-% Syntax: 
-% \copyrigthtext{metadata text}{text visible on the page}
+% Syntax:
+% \copyrighttext{English metadata}{Finnish metadata}{text visible on the page}
 % \copyrightstring is common for all languages and licenses.
 % Copyright (C) year Author(s)
-\newcommand{\copyrightmetastring}{Copyright \noexpand\textcopyright\ \number\year\ \getauthorslist.}
+%
+% Copyright symbol for the PDF metadata (dc:rights). The XMP value is written
+% as plain Unicode by detokenising, so \textcopyright would leak through as the
+% literal string "\textcopyright". A literal U+00A9 works under LuaTeX; under
+% pdfTeX (preview mode) it is an active character, so fall back to "(C)".
+\newcommand{\copyrightsymbolmeta}{\ifLuaTeX©\else(C)\fi}
+\newcommand{\copyrightmetastring}{Copyright \copyrightsymbolmeta\ \number\year\ \getauthorslist.}
 \newcommand{\copyrightstring}{Copyright \textcopyright~\number\year\ \getauthorslist.}
 \newcommand{\allrightsreservedeng}{All rights reserved.}
 \newcommand{\allrightsreservedfin}{Kaikki oikeudet pidätetään.}
 \newcommand{\blockpar}{\vspace{1\baselineskip}\par\noindent}
+
+% --- PDF metadata (XMP) emission ---------------------------------------------
+% Implementation of the XMP metadata; the user-facing data macros (\abstract,
+% \keywords, \copyrighttext, ...) are defined in dithesis.cls.
+
+\ExplSyntaxOn
+% Global scratch tl used to carry the resolved text out of the local group in
+% \flattentext (a global assignment is not unwound at \group_end:).
+\tl_new:N \g__dithesis_flat_tl
+\NewDocumentCommand{\flattentext}{m m}{
+  % #1 = macro to receive the flattened, PDF-string-safe text
+  % #2 = macro containing the original abstract (e.g. \abstractmetadata)
+  %
+  % Produces a single-paragraph, plain-text version of the abstract for the XMP
+  % metadata (dc:description, set via pdfsubject in \makemetadata):
+  %   * \par and explicit line breaks become spaces;
+  %   * runs of spaces are collapsed and the ends trimmed;
+  %   * \texorpdfstring{<tex>}{<text>} is reduced to its <text> argument, so
+  %     inline math written as \texorpdfstring{$E=mc^2$}{E = mc^2} has a clean
+  %     text form in the metadata while the body keeps the real math.
+  % Expand #2 once so a macro name resolves to its stored token list.
+  \tl_set:No \l_tmpa_tl { #2 }
+  % Replace every break *token* with a space. (\s in the regex only sees
+  % character spaces, so these control sequences must be handled first.)
+  \tl_replace_all:Nnn \l_tmpa_tl { \par } { ~ }
+  \tl_replace_all:Nnn \l_tmpa_tl { \\ } { ~ }
+  \tl_replace_all:Nnn \l_tmpa_tl { \newline } { ~ }
+  \tl_replace_all:Nnn \l_tmpa_tl { \linebreak } { ~ }
+  \regex_replace_all:nnN { \s+ } { \ } \l_tmpa_tl
+  \tl_trim_spaces:N \l_tmpa_tl
+  % Resolve \texorpdfstring to its text argument and fully expand to plain text.
+  \group_begin:
+    \cs_set:Npn \texorpdfstring ##1##2 {##2}
+    \tl_gset:Ne \g__dithesis_flat_tl { \l_tmpa_tl }
+  \group_end:
+  \tl_set_eq:NN #1 \g__dithesis_flat_tl
+}
+\ExplSyntaxOff
+
+\newcommand{\abstractflat}{}
+\newcommand{\tiivistelmaflat}{}
+\newcommand{\keywordsflat}{}
+\newcommand{\avainsanatflat}{}
+
+\newcommand{\makemetadata}{%
+  % Flatten everything to PDF-string-safe plain text. For keywords this also
+  % drops any \texorpdfstring{\footnote{...}}{} guidance: dc:subject is built by
+  % detokenising (not \pdfstringdef), so \texorpdfstring would otherwise resolve
+  % to its TeX branch and leak the footnote text into the metadata. Flattening
+  % forces the text branch, leaving the footnote to render on the page only.
+  \flattentext\abstractflat\abstractmetadata
+  \flattentext\tiivistelmaflat\tiivistelmametadata
+  \flattentext\keywordsflat\keywordsmetadata
+  \flattentext\avainsanatflat\avainsanatmetadata
+  \hypersetup{%
+    pdftitle={[fi]\getotsikko,
+      [en]\gettitle},%
+    pdfauthor={\getauthorslist},%
+    % pdfsubject becomes dc:description. The value is read as a comma list to
+    % support the [lang] tags, so each abstract is wrapped in braces to protect
+    % the commas in its text; otherwise it is shredded into bogus rdf:li lines.
+    pdfsubject={[en]{\abstractflat},[fi]{\tiivistelmaflat}},%
+    % Keywords: no [lang] tags (dc:subject is an unordered Bag; current
+    % pdfmanagement tags each entry xml:lang="x-default" but offers no real
+    % per-language langalt, so [fi]/[en] would just leak as literal text) and no
+    % braces (the commas separate the individual keywords into dc:subject
+    % entries). If a future pdfmanagement supports langalt keywords, re-add the
+    % tags adjacent: pdfkeywords={[fi]\avainsanatflat,[en]\keywordsflat}.
+    pdfkeywords={\avainsanatflat, \keywordsflat},%
+  }%
+}
+\AtBeginDocument{\makemetadata}
+
+% pdfcopyright becomes dc:rights (a comma-separated langalt, so each language's
+% text is braced to protect its internal commas, like pdfsubject above).
+% This must run in begindocument/end, AFTER pdfmanagement-firstaid's own
+% \AtBeginDocument hook, which -- when doclicense is loaded with hyperxmp
+% disabled -- sets pdfcopyright to the single-language \doclicenseLongTextForHyperref
+% and would otherwise overwrite ours. Setting it later lets us provide a proper
+% bilingual dc:rights for both the CC and all-rights-reserved cases.
+\AddToHook{begindocument/end}{%
+  \ifdefempty{\MetaCopyrightTextEn}{}{%
+    \hypersetup{pdfcopyright={[en]{\MetaCopyrightTextEn},%
+                              [fi]{\MetaCopyrightTextFi}}}%
+  }%
+}
 
 % Algorithms
 \usepackage[linesnumbered, ruled]{algorithm2e}
 
 % --- Package configurations ---
 \tolerance=500
+% With hyphenation disabled above, TeX cannot break long words to fill a line,
+% so justified paragraphs otherwise overflow into the margin. \emergencystretch
+% grants an extra pass with wider interword space, which trades loose lines for
+% overfull ones. The Acta Universitatis Ouluensis template pairs its own
+% no-hyphenation rule with the same 3em value.
+\setlength{\emergencystretch}{3em}
 \setlength{\parindent}{0.5cm}
 \widowpenalty10000
 \clubpenalty10000
 \displaywidowpenalty10000
-\hbadness=99999
+% Report genuinely loose lines. This was \hbadness=99999, which silenced every
+% underfull-hbox warning; with hyphenation disabled above, loose lines are the
+% failure mode most likely to need a manual rewrite.
+\hbadness=1000
 \graphicspath{{Figures/}{../Figures/}}
 
 % Counter configurations
@@ -175,85 +291,106 @@
   % skip=\baselineskip
 }
 
-% TOC configuration
+% TOC configuration. The guides only require that the front-matter entries
+% have no page numbers; the rest matches what both CSE and ECE theses look
+% like. Plain kernel code, which is what latex-lab's TOC tagging is built on.
+% The title is report's \chapter*{\contentsname}, so it looks like the other
+% front-matter headings.
 \setcounter{tocdepth}{2}
-\renewcommand{\cfttoctitlefont}{\hfill\normalfont\large\bfseries}
-\renewcommand{\cftaftertoctitle}{\hfill\hfill}
-\renewcommand{\cftchapfont}{}
-\renewcommand{\cftchappagefont}{}
-\setlength{\cftbeforechapskip}{0mm}
-\setlength{\cftbeforetoctitleskip}{0mm}
-\setlength{\cftaftertoctitleskip}{8mm}
-\renewcommand{\cftdotsep}{0.2}
+\renewcommand\@dotsep{0.2}% dense dot leaders (in mu)
+% Front-matter chapter entries have no page number and no leader; \mainmatter
+% writes \dithesis@tocdots into the .toc to start the leaders at Introduction.
+\newcommand*\dithesis@tocleader{\hfill}
+\newcommand*\dithesis@tocdots{%
+  \def\dithesis@tocleader{\leaders\hbox{$\m@th\mkern\@dotsep mu\hbox{.}\mkern\@dotsep mu$}\hfill}}
 
-% Add dot to toc entries if option turned on
-\makeatletter
-\renewcommand{\numberline}[1]{%
-  \hb@xt@\@tempdima{#1\sectionnamedot\hfil}}
-\makeatother
+\AtBeginDocument{%
+  \renewcommand{\numberline}[1]{#1\sectionnamedot\enspace}%
+  % The chapter line (regular weight, uppercase, dot leaders from
+  % Introduction on) is item B2 in dithesis-compat.sty.
+  \dithesis@tocchapterline
+}
 
-\makeatletter
-\let\oldl@chapter\l@chapter
-\renewcommand*\l@chapter[2]{\oldl@chapter{\MakeUppercase{#1}}{#2}}
-\makeatother
-
-\makeatletter
 \def\ps@plain{\ps@myheadings} % plain pages like chapters also top right
-\makeatother
 
 \newcommand{\mainmatter}{
   \clearpage
   \pagestyle{myheadings}
-  \addtocontents{toc}{\protect\renewcommand{\protect\cftchapleader}{\protect\cftdotfill{\cftdotsep}}}
+  \addtocontents{toc}{\protect\dithesis@tocdots}
 }
 
 
 
-% Chapter
-% Chapters are set in 14pt bold (bfseries), centered, uppercase.
-% No space before, one baseline skip after.
-\titleformat{\chapter}
-  [hang]
-  {\normalfont\bfseries\fontsize{14}{17}\selectfont\centering}
-  {\chapnumformat}
-  {1em}
-  {\MakeUppercase}
-
-% Section
-% Sections are 12pt bold (bfseries), left-aligned, normal font.
-% 2 baseline skips before and 1 after.
-\titleformat{\section}
-  [hang]
-  {\normalfont\bfseries\fontsize{12}{15}\selectfont\centering}
-  {\secnumformat}
-  {1em}
-  {}
-
-% Subsection
-% Subsections are bold italic (bfseries, itshape), normal font size,
-% with 2 baseline skips before and 1 after.
-\titleformat{\subsection}
-  [hang]
-  {\normalfont\bfseries\itshape\centering}
-  {\subsecnumformat}
-  {1em}
-  {}
 \setcounter{secnumdepth}{2} % numbers up to \subsection by default
 
-% Subsubsection
-% Subsubsections are italic (itshape), normal font size,
-% with 2 baseline skips before and 1 after.
-\titleformat{\subsubsection}
-  [hang]
-  {\normalfont\itshape\centering}
-  {\subsubsecformat}
-  {1em}
-  {}
+% Headings. Spacing follows the Typography section of the guide: 2 empty rows
+% before a heading, 1 after, and 1 between two headings; the chapter heading
+% sits on the top margin and the first paragraph after a heading is not
+% indented. titlesec is not used: it replaces the kernel sectioning code that
+% latex-lab hooks for tagging, so its section titles were tagged as P, not H2.
+%
+% The layout is declared as latex-lab `heading' template instances, which the
+% kernel uses from 2026-06. The template adds no space before a heading that
+% directly follows another, which gives the 1 empty row between headings.
+% Older kernels get an equivalent \@startsection implementation from
+% dithesis-compat.sty, which also decides which of the two runs
+% (\dithesis@setupheadings, at \begin{document}, as latex-lab's class/after
+% hook would otherwise overwrite the definitions).
+\newcommand*\dithesis@headinginstances{%
+  % Chapter: 14pt bold, centered, uppercase. On the top margin, 1 empty row after.
+  \DeclareInstance{heading}{chapter}{display}{%
+    , name                 = chapter
+    , level                = 0
+    , placement            = top
+    , after-penalty-vspace = 0pt
+    , after-vspace         = \baselineskip
+    , number-format        = \theheading\sectionnamedot
+    , heading-decls        = \normalfont\bfseries\fontsize{14}{17}\selectfont\centering
+    , headformat-instance  = chapter
+    , mark-cmd             = \chaptermark{##1}
+    , contents-extra       = \addtocontents{lof}{\protect\addvspace{10\p@}}%
+                             \addtocontents{lot}{\protect\addvspace{10\p@}}%
+  }%
+  % Chapter number, 1em, uppercase title. The keys for this moved between
+  % the 2026-06 and 2026-11 kernels; see C1 in dithesis-compat.sty.
+  \dithesis@chapterheadformat
 
-\titlespacing*{\chapter}{0pt}{0pt}{\baselineskip}
-\titlespacing*{\section}{0pt}{2\baselineskip}{\baselineskip}
-\titlespacing*{\subsection}{0pt}{2\baselineskip}{\baselineskip}
-\titlespacing*{\subsubsection}{0pt}{2\baselineskip}{\baselineskip}
+  % Section: 12pt bold, centered. 2 empty rows before and 1 after.
+  \DeclareInstance{heading}{section}{display}{%
+    , name                = section
+    , level               = 1
+    , before-vspace       = 2\baselineskip
+    , after-vspace        = \baselineskip
+    , number-format       = \theheading\sectionnamedot
+    , heading-decls       = \normalfont\bfseries\fontsize{12}{15}\selectfont\centering
+    , headformat-instance = section
+    , mark-cmd            = \sectionmark{##1}
+  }%
+  % Subsection: bold italic, centered. 2 empty rows before and 1 after.
+  \DeclareInstance{heading}{subsection}{display}{%
+    , name                = subsection
+    , parent-name         = section
+    , level               = 2
+    , before-vspace       = 2\baselineskip
+    , after-vspace        = \baselineskip
+    , number-format       = \theheading\sectionnamedot
+    , heading-decls       = \normalfont\bfseries\itshape\centering
+    , headformat-instance = subsection
+    , mark-cmd            = \subsectionmark{##1}
+  }%
+  % Subsubsection: italic, centered. 2 empty rows before and 1 after.
+  \DeclareInstance{heading}{subsubsection}{display}{%
+    , name                = subsubsection
+    , parent-name         = subsection
+    , level               = 3
+    , before-vspace       = 2\baselineskip
+    , after-vspace        = \baselineskip
+    , number-format       = \theheading\sectionnamedot
+    , heading-decls       = \normalfont\itshape\centering
+    , headformat-instance = subsubsection
+  }%
+}
+\AtBeginDocument{\dithesis@setupheadings}
 
 % Bullet configuration
 \setlist[itemize,1]{label=\raisebox{0.2ex}{\tiny$\bullet$}}
@@ -279,16 +416,9 @@
 versus via with within without}
 
 % Math display spacing
-\makeatletter
 \g@addto@macro{\normalsize}{%
   \setlength{\abovedisplayskip}{0pt}
   \setlength{\abovedisplayshortskip}{0pt}
   \setlength{\belowdisplayskip}{12pt}
   \setlength{\belowdisplayshortskip}{12pt}
 }
-\makeatother
-
-% Decimal comma
-%\DeclareMathSymbol{\decimal}{\mathord}{letters}{"3A}
-\DeclareMathSymbol{,}{\mathpunct}{letters}{"3B}
-\DeclareMathSymbol{.}{\mathord}{letters}{"3B}

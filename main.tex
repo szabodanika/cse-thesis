@@ -15,6 +15,36 @@
 % 2023-06-15: Changes to foreword, clarifications to indicate template is also for Bachelor thesis  (TTo)
 % 2023-06-15: Example of a CC-BY figure added with reference in the footnotes (TTo)
 % 2025-08-18: Major refactoring of the template (PPi)
+% 2026-06-10: Output PDF/A-4f and UA-2 (requires LuaTeX & TexLive 2025 or newer)
+% 2026-12-16: PDF/A-4 + UA-2 without attachments, also for Laturi + Muuntaja;
+%             pdfLaTeX or a kernel older than 2026-06 gives a stamped preview (PPi)
+
+\DocumentMetadata{
+  lang        = en, % Main language of the thesis; must match \documentclass.
+                    % \DocumentMetadata runs before \documentclass, so it
+                    % cannot pick this up on its own and warns if it is unset.
+  %
+  % PDF OUTPUT: PDF/A-4 and PDF/UA-2, tagged, so screen readers can follow
+  % the structure and read formulas as MathML. The same PDF works for both
+  % Wihi and Laturi + Muuntaja: Muuntaja converts it to PDF/A-1b and keeps
+  % the tags.
+  pdfversion    = 2.0,
+  pdfstandard   = {UA-2,A-4},
+  tagging       = on,
+  tagging-setup = {math/setup=mathml-SE, attach-css=false},
+  %
+  % Notes:
+  % - Muuntaja refuses PDFs with attached files, so nothing is attached:
+  %   plain A-4 (A-4f always attaches at least a placeholder file),
+  %   attach-css=false (no CSS helper files; tagpdf before 1.0j, as on
+  %   Overleaf's TeX Live 2026, embeds them even under plain A-4, which
+  %   breaks A-4 and Muuntaja), and mathml-SE, which puts the
+  %   MathML for formulas in the tag structure. mathml-AF and tex-AF would
+  %   attach each formula's MathML or TeX source as a file; they need A-4f
+  %   and do not go through Muuntaja.
+  % - tagging = draft compiles faster while writing, but the PDF is not
+  %   valid PDF/UA. Set it back to on for the final version.
+}
 
 %
 % dithesis.cls supports the following options
@@ -54,19 +84,22 @@
 %\lastnamethree{}
 % Remove or comment the extra names if you do not need them
 
-% Abstracts are stored in the PDF metadata.
-% They must not contain empty lines (multiple paragraphs) or special
-% characters. Mathematical symbols should work (mathxmp option of the pdfx
-% package).
-% If the abstract contains multiple paragraphs or special characters,
-% provide the full text in abstract.tex and tiivistelma.tex.
-% This version should otherwise remain identical to it
+% The abstract is reused from this single source in two places: typeset in the
+% body (Chapters/abstract.tex) and flattened into the PDF metadata
+% (XMP dc:description, via pdfsubject).
+% Paragraph breaks (blank lines) are fine: they become spaces in the metadata
+% and real paragraphs in the body. For math, wrap it with a plain-text fallback
+%   \texorpdfstring{$E=mc^2$}{E = mc^2}
+% so the body gets the math and the metadata gets the text. Write a literal
+% ampersand as \& (commas are handled automatically by the class).
 \abstract{This document provides general guidance for a degree student
   in the technical degree programmes of Computer Science and
-  Engineering, Biomedical Engineering and Business Analytics (Tech.)
+  Engineering, Biomedical Engineering, and Business Analytics (Tech.)
   at the faculty of Information Technology and Electrical Engineering
   at the University of Oulu in preparing his/her Bachelor's or
-  Master's thesis. This guide defines the role of a thesis in the
+  Master's thesis.
+
+  This guide defines the role of a thesis in the
   M.Sc. (Tech.) Degree, presents the actions to be taken in different
   phases of the thesis procedure and introduces the way that the
   thesis is written. The document has been formatted based on these
@@ -77,15 +110,28 @@
   selvitetään työn asema diplomi-insinööritutkinnossa, kerrotaan
   toimenpiteet, joihin työn tekijän on ryhdyttävä työn eri vaiheissa,
   sekä määritellään yksityiskohtaisesti kandidaatin- ja diplomitöiden
-  kirjallinen rakenne. Ohje on muotoiltu noudattaen näitä
+  kirjallinen rakenne.
+
+  Ohje on muotoiltu noudattaen näitä
   kirjoitusohjeita ja toimii siten esimerkkinä, miltä lopputyön tulisi
   näyttää.}
 
-% Keywords are also included in the PDF metadata, and cannot contain any
-% special characters. Separate them with \spc
-\keywords{M.Sc. degree\spc master's thesis instructions\spc structure of a master's thesis}
-\avainsanat{diplomi-insinöörin tutkinto\spc diplomityön ohjeet\spc diplomityön rakenne}
-
+% Keywords are also included in the PDF metadata (pdfkeywords), separated by
+% commas. The \texorpdfstring{\footnote{...}}{} shows guidance on the abstract
+% page only; the empty PDF-string branch keeps it out of the metadata. Remove
+% the footnote in your own thesis.
+%
+% List the keywords in alphabetical order, as the IEEE Editorial Style Manual
+% for Authors does for index terms. Prefer established subject headings to ad
+% hoc phrases: the IEEE Thesaurus
+% (https://www.ieee.org/publications/services/thesaurus.html) for English, the
+% General Finnish Ontology YSO (https://finto.fi/yso/) for Finnish.
+\keywords{M.Sc. degree, master’s thesis instructions, structure of a master’s
+  thesis\texorpdfstring{\footnote{The keywords should differ from those used in
+  the title. Remove this footnote from your thesis.}}{}}
+\avainsanat{diplomi-insinöörin tutkinto, diplomityön ohjeet, diplomityön
+  rakenne\texorpdfstring{\footnote{Käytä avainsanoina eri sanoja kuin lopputyön
+  otsikossa. Poista tämä alaviite lopputyöstäsi.}}{}}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -117,15 +163,7 @@
 \maketitlepage
 \makecopyrightpage
 
-\IfLang{\MainLang}{finnish}{
-  \input{Chapters/tiivistelma}
-  \input{Chapters/abstract}
-  \selectlanguage{finnish}
-} {
-  \input{Chapters/abstract}
-  \input{Chapters/tiivistelma}
-  \selectlanguage{english}
-}
+\makeabstracts
 
 \contents %Insert table of contents
 \input{Chapters/foreword}

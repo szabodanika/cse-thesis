@@ -18,32 +18,25 @@
 \LoadClass[12pt,a4paper]{report}
 
 % --- Core packages only (minimal set) ---
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
+% The supported setup is LuaLaTeX: the PDF/A-4 + PDF/UA-2 output needs PDF 2.0
+% tagging, MathML through luamml and OpenType math. pdfLaTeX (e.g. in-browser
+% previewers) still compiles, in preview mode: see dithesis-compat.sty.
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\fi
 \usepackage{etoolbox}
 \usepackage{ifthen}
 \usepackage{xstring}
 
 % --- Essential formatting packages needed for document structure ---
-\usepackage[noindentafter]{titlesec}
 \usepackage{titlecaps}
-\usepackage{chngcntr}
-\usepackage{appendix}
-\usepackage{newfile}
 
-% Footnotes in longtable require it to be loaded before pdfx, otherwise
-% should be in .sty
+% Footnotes in longtable require it to be loaded early (before most packages)
 \usepackage{longtable}
-\usepackage[a-1b,latxmp, mathxmp]{pdfx}[2017/05/18]
-\hypersetup{
-  unicode=true,
-  pdfencoding=auto,
-  hidelinks
-}
-% Compatibility with older TeX distributions, make it a 
-% no-op if not already defined. Some day alt-text will
-% end up in the PDF.
-\providecommand{\alt}[1]{}
+\usepackage{graphicx}
+
 % --- Language option processing ---
 \newcommand*{\MainLang}{}
 \newcommand*{\OtherLangs}{}
@@ -88,8 +81,6 @@
 \RequirePackage{geometry}
 \RequirePackage{datetime2}
 
-\newcommand*{\IfEng}[3]{\ifdefstring{#1}{english}{#2}{#3}}%
-\newcommand*{\IfFin}[3]{\ifdefstring{#1}{finnish}{#2}{#3}}%
 \newcommand{\IfLang}[4]{%
   \ifdefstring{#1}{#2}{#3}{#4}%
 }
@@ -127,70 +118,27 @@
 
 \newcommand{\sectionnamedot}{\ifwithdot.\fi}
 \newcommand{\chapnumformat}{\thechapter\sectionnamedot}
-\newcommand{\secnumformat}{\thesection\sectionnamedot}
-\newcommand{\subsecnumformat}{\thesubsection\sectionnamedot}
-\newcommand{\subsubsecnumformat}{\thesubsubsection\sectionnamedot}
 
 % --- Miscellaneous ---
 
-\newtoggle{writexmpdatafile}
-
-\toggletrue{writexmpdatafile}
-
 \newcommand{\CopyrightText}{}% variable; used for printing on page
-\newcommand{\MetaCopyrightText}{}%
-\newcommand{\pdfCopyrightURL}{}%
-\newcommand{\copyrighttext}[2]{%
-  \renewcommand{\MetaCopyrightText}{#1}%
-  \renewcommand{\CopyrightText}{#2}%
-  \makeatletter
-  \@ifundefined{doclicenseURL}{}{\renewcommand{\pdfCopyrightURL}{\doclicenseURL}}%
-  \makeatother
+\newcommand{\MetaCopyrightTextEn}{}% English dc:rights text
+\newcommand{\MetaCopyrightTextFi}{}% Finnish dc:rights text
+% \copyrighttext{<English metadata>}{<Finnish metadata>}{<copyright-page text>}
+% The two metadata strings become a bilingual dc:rights in the PDF metadata;
+% the page text is shown on the copyright page in the document's main language.
+\newcommand{\copyrighttext}[3]{%
+  \renewcommand{\MetaCopyrightTextEn}{#1}%
+  \renewcommand{\MetaCopyrightTextFi}{#2}%
+  \renewcommand{\CopyrightText}{#3}%
 }%
 
-\newcommand*{\spc}{\noexpand\sep}%
+\newcommand*{\spc}{, }%
 
-\newcommand{\makemetadata}{%
-  \iftoggle{writexmpdatafile}{%
-    % Write the metadata into file .xmpdata, which is included in the PDF/A file
-	\newoutputstream{xmpdata}%
-	\openoutputfile{\jobname.xmpdata}{xmpdata}%
-	\addtostream{xmpdata}{\noexpand\Title {\metadatatitle}}%
-	\addtostream{xmpdata}{\noexpand\Author {\getauthorsmetadata}}%
-        \addtostream{xmpdata}{\noexpand\Copyright {\MetaCopyrightText}}%
- 	\addtostream{xmpdata}{\noexpand\CopyrightURL {\pdfCopyrightURL}}
-		\IfFin{\MainLang}{%
-          \addtostream{xmpdata}{\noexpand\Subject {\tiivistelmametadata}}%
-          \addtostream{xmpdata}{\noexpand\Keywords[fi] {\avainsanatmetadata%
-              \noexpand\sep[en] \keywordsmetadata}}%
-        }{%
-          \addtostream{xmpdata}{\noexpand\Subject {\abstractmetadata}}%
-          \addtostream{xmpdata}{\noexpand\Keywords[en] {\keywordsmetadata%
-              \noexpand\sep[fi] \avainsanatmetadata}}%
-        }%
-  \closeoutputstream{xmpdata}%
-  }{%
-    % Write the metadata directly into the pdf file via hyperref keywords
-	%\renewcommand*{\spc}{; }%
-	%\hypersetup{%
-	%  pdftitle={\maintitle},%
-	%  pdfauthor={\ThesisAuthor},%
-	%  pdfsubject={\abstracttext},%
-	%  pdfcopyright={\MetaCopyrightText},%
-	%  pdfkeywords={\keywords}%
-	%}%
-  }%
-}%
-%
-\AtBeginDocument{%
-  \IfLang{\MainLang}{finnish}{%
-    \renewcommand{\metadatatitle}{\getotsikko}
-  }{%
-    \renewcommand{\metadatatitle}{\gettitle}
-  }
-  \makemetadata%
-}%
-%
+% The PDF-metadata emission machinery (\flattentext, \makemetadata, and the
+% begindocument hooks that build dc:description / dc:rights / dc:subject) lives
+% in dithesis.sty, next to the copyright and language strings it consumes. The
+% user-facing data macros (\abstract, \keywords, \copyrighttext, ...) stay here.
 
 \newcommand{\firstname}[1]{\def\firstnameA{#1}}
 \newcommand{\lastname}[1]{\def\lastnameA{#1}}
@@ -203,14 +151,16 @@
 \newcommand{\getotsikko}{\@otsikko}
 \newcommand{\gettitle}{\@title}
 
-\newcommand{\headertitlecap}{
+% Deferred so that it wraps the heading definitions made at \begin{document}
+% (\dithesis@setupheadings); applied in the preamble, those would replace it.
+\newcommand{\headertitlecap}{\AtBeginDocument{%
   \IfLang{\MainLang}{english}{
     \let\oldsection\section
     \let\oldsubsection\subsection
     \renewcommand{\section}[1]{\oldsection{\texorpdfstring{\titlecap{##1}}{##1}}}
     \renewcommand{\subsection}[1]{\oldsubsection{\texorpdfstring{\titlecap{##1}}{##1}}}
   }{}
-}
+}}
 
 \newcommand{\keywordsmetadata}{}%
 \newcommand{\keywords}[1]{\renewcommand*{\keywordsmetadata}{#1}}
@@ -229,12 +179,9 @@
 \newcommand{\facultyname}{}
 \newcommand{\degreeprogramme}{}
 \newcommand{\degreeprogrammetitle}{}
-\newcommand{\getauthorsabstract}{}
 \newcommand{\thesistypetitle}{}
 \newcommand{\thesistitle}{}
-\newcommand{\metadatatitle}{}
 \newcommand{\universityname}{}
-\newcommand{\universitynameieee}{}
 \newcommand{\pagelabel}{}
 \newcommand{\abstracttitle}{}
 \newcommand{\headerforeword}{}
@@ -250,12 +197,16 @@
 
 %Title page
 \newcommand{\maketitlepage}{
-  \sloppy
   \DTMlangsetup{showdayofmonth=false}
   \selectlanguage{\MainLang}
   {
+    % \sloppy is scoped to this group: the title block is centered and set in
+    % large type, where a long title would otherwise overflow. Left unscoped it
+    % leaks into the whole document, since nothing restores \fussy afterwards.
+    \sloppy
     \centering
-    \includegraphics*[width=0.22\textwidth]{\universitylogo}\\
+    \includegraphics*[width=0.22\textwidth,
+      alt={University of Oulu logo}]{\universitylogo}\\
     {\sffamily\fontsize{8}{10pt}\selectfont \MakeUppercase{\facultyname} \\}
     \vspace{70 mm}
     {\textbf{\fontsize{16}{19pt}\selectfont \getauthorstitle}\\}
@@ -284,17 +235,24 @@
 }%
 
 \addtocontents{toc}{\protect\thispagestyle{empty}}
+% TOC entry without a page number for a front-matter heading, called right
+% after the heading. It links to the heading's own anchor (\@currentHref,
+% expanded now) rather than to the page, so that the link target is the
+% heading in the PDF structure tree, as PDF/UA expects.
+\newcommand{\frontmattertocentry}[1]{%
+  \addtocontents{toc}{\protect\contentsline{chapter}{#1}{}{\@currentHref}}%
+}
 %Table of contents
 % Commentary: Use \contents to generate the table of contents. Only chapters from Introduction onwards are numbered.
 \newcommand{\contents}{
   \newpage
   \renewcommand{\contentsname}{\tocname}%
-  \addtocontents{toc}{\protect\contentsline{chapter}{\tocname}{}{page.\thepage}
-  }
   \newlength{\temp}
   \setlength{\temp}{\parskip}
   \setlength{\parskip}{0mm}
+  \dithesis@tocanchor% see dithesis-compat.sty
   \tableofcontents
+  \frontmattertocentry{\tocname}%
   \setlength{\parskip}{\temp}
 }
 
@@ -303,25 +261,26 @@
   {\textbf{\getauthorsabstractacta\ (\the\year) \thesistitle.} \universityname, \facultyname, \degreeprogramme, \thesistypetitle, \shownumberofpages~\pagelabel}
 }
 
-\newcommand{\abstractauthorsieee}{%
-  {\getauthorsabstractieee, ``\thesistitle,'' \thesistypetitle, \degreeprogramme, \universitynameieee, Oulu, \countryname, \the\year.}
-}
-
 \newenvironment{thesisabstract}[1]{%
   \selectlanguage{#1}%
+  % \selectlanguage does not reach the PDF structure tree, so one of the two
+  % abstract pages would otherwise inherit the document language and be read
+  % out by a screen reader in the wrong language. Set /Lang on the structure
+  % elements created inside the environment; the setting is group-local.
+  \ifstrequal{#1}{finnish}{\tagpdfsetup{text/lang=fi}}{\tagpdfsetup{text/lang=en}}%
   \setcounter{NAppdxPages}{\numexpr\value{NAllPages}-\value{NMainTxtPages}\relax}
-  \renewcommand*{\spc}{, }
 
   \cleardoublepage
   \noindent\abstractauthors
   \par\vspace{2\baselineskip}%
 
-  {\centering\bfseries\fontsize{14}{17}\selectfont\MakeUppercase{\abstracttitle}\par}%
-  \addtocontents{toc}{\protect\contentsline{chapter}{\abstracttitle}{}{page.\thepage}}
+  % The title is a heading (H1) in the structure tree, not a paragraph, and
+  % carries the anchor its TOC entry links to.
+  {\centering\bfseries\fontsize{14}{17}\selectfont\tagpdfsetup{para/tag=H1}%
+   \MakeUppercase{\abstracttitle}\phantomsection\par}%
+  \frontmattertocentry{\abstracttitle}%
   \vspace{1\baselineskip}
-  \makeatletter
   \@afterindentfalse\@afterheading
-  \makeatother
   \begingroup
   \bfseries
   }{%
@@ -331,11 +290,25 @@
   \textbf{\keywordsline}
 }
 
+% Emit both abstract pages from the stored \abstract/\tiivistelma content, with
+% the main language first (the language a reader expects up front). Keywords and
+% their on-page footnote come from \keywords/\avainsanat in the preamble.
+\newcommand{\makeabstracts}{%
+  \IfLang{\MainLang}{finnish}{%
+    \begin{thesisabstract}{finnish}\tiivistelmametadata\end{thesisabstract}%
+    \begin{thesisabstract}{english}\abstractmetadata\end{thesisabstract}%
+  }{%
+    \begin{thesisabstract}{english}\abstractmetadata\end{thesisabstract}%
+    \begin{thesisabstract}{finnish}\tiivistelmametadata\end{thesisabstract}%
+  }%
+  \selectlanguage{\MainLang}%
+}
+
 %chapters without page numbering
 \newcommand{\header}[1]{
   \chapter*{#1}
   \thispagestyle{empty}
-  \addtocontents{toc}{\protect\contentsline{chapter}{#1}{}{page.\thepage} }
+  \frontmattertocentry{#1}%
 }
 
 % Helper macro to get first initial from a name
@@ -356,7 +329,6 @@
     \firstnameA\ \lastnameA%
   \fi
 }
-\newcommand{\getauthorsmetadata}{\getauthors{\spc }}
 \newcommand{\getauthorslist}{\getauthors{, }}
 \newcommand{\getauthorstitle}{
   \begin{tabular}[t]{c}
@@ -379,22 +351,6 @@
     \lastnameA\ \getfirstinitial{\firstnameA}%
   \fi
 }
-%get authors for the abstract (IEEE style: F. Lastname)
-\newcommand{\getauthorsabstractieee}{%
-  \ifdefined\firstnameB
-    \ifdefined\firstnameC
-      \getfirstinitial{\firstnameA}\ \lastnameA,\ %
-      \getfirstinitial{\firstnameB}\ \lastnameB,\ %
-      \getfirstinitial{\firstnameC}\ \lastnameC%
-    \else
-      \getfirstinitial{\firstnameA}\ \lastnameA,\ %
-      \getfirstinitial{\firstnameB}\ \lastnameB%
-    \fi
-  \else
-    \getfirstinitial{\firstnameA}\ \lastnameA%
-  \fi
-}
-
 %signature at the bottom of foreword
 \newcommand{\signature}{
   \DTMlangsetup[en-GB]{monthyearsep={,\space}}
